@@ -460,6 +460,7 @@ described in [GOVERNANCE.md](GOVERNANCE.md).
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change, and what a good pull request is |
 | [GOVERNANCE.md](GOVERNANCE.md) | Roles, decisions, and how to become a maintainer |
+| [DCO](DCO) | The sign-off every pull-request commit certifies |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Expected behavior (Contributor Covenant 2.1) |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability privately |
 | [.github/CODEOWNERS](.github/CODEOWNERS) | Who is asked to review |

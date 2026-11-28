@@ -17,4 +17,4 @@
 - [ ] It respects the service boundaries and the contract-first rule in `AGENTS.md`.
 - [ ] Lockfiles are updated if dependencies changed, and no secrets are included.
 - [ ] Documentation is updated, and an ADR is added if a decision changed (stack, boundaries, datastores, API contract).
-- [ ] I am entitled to contribute this under the Apache License 2.0.
+- [ ] Every commit is signed off (`git commit -s`), certifying the [Developer Certificate of Origin](../DCO).

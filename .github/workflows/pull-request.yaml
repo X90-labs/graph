@@ -1,0 +1,199 @@
+name: Pull request checks
+
+# Runs on every pull request to main, and by hand on a branch (which checks everything).
+# Only the areas a pull request touches are checked, so a documentation change does not
+# start a Windows build. Pull requests from forks get a read-only token and no secrets.
+# The `all-checks` job is the single result to look at or to require.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      bun: ${{ steps.filter.outputs.bun }}
+      engine: ${{ steps.filter.outputs.engine }}
+      ai: ${{ steps.filter.outputs.ai }}
+      infra: ${{ steps.filter.outputs.infra }}
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          if [ "$EVENT" != pull_request ]; then
+            files=ALL
+          else
+            files="$(git diff --name-only "$BASE...$HEAD")"
+          fi
+          match() { [ "$files" = ALL ] || printf '%s\n' "$files" | grep -Eq "$1"; }
+          flag() { if match "$2"; then echo "$1=true"; else echo "$1=false"; fi; }
+          {
+            flag bun '^(apps/web/|services/api/|packages/|package\.json$|bun\.lock$|bunfig\.toml$|scripts/verification/check-contracts\.ts$)'
+            flag engine '^services/engine/'
+            flag ai '^services/ai/'
+            flag infra '^(compose\.yaml$|infra/|\.env\.example$|scripts/verification/check-kubernetes\.ts$)'
+            flag rust '^(apps/desktop-windows/|Cargo\.toml$|Cargo\.lock$|rust-toolchain\.toml$|rustfmt\.toml$)'
+          } | tee -a "$GITHUB_OUTPUT"
+
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit is signed off (Developer Certificate of Origin)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git show -s --format=%B "$commit" | grep -Eiq '^Signed-off-by: .+ <.+@.+>$'; then
+              echo "::error::Commit $(git show -s --format='%h %s' "$commit") has no Signed-off-by line. Fix it with: git rebase --signoff $BASE"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  bun:
+    needs: changes
+    if: needs.changes.outputs.bun == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile
+      - run: bun run check:contracts
+      - name: API
+        working-directory: services/api
+        run: |
+          bun run typecheck
+          bun run lint
+          bun run test
+          bun run build
+      - name: Web
+        working-directory: apps/web
+        run: |
+          bun run --bun check
+          bun run --bun lint
+          bun run --bun build
+          bun run --bun test:unit --run --project server
+
+  engine:
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: services/engine/go.sum
+      - working-directory: services/engine
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+          go build ./cmd/engine
+
+  ai:
+    needs: changes
+    if: needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.11.16'
+      - working-directory: services/ai
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked pytest
+
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - name: Compose configuration is valid
+        run: docker compose --profile '*' config --quiet
+      - name: Kubernetes manifests render and agree with each other
+        run: |
+          kubectl kustomize infra/kubernetes/base > /dev/null
+          kubectl kustomize infra/kubernetes/overlays/dev --load-restrictor=LoadRestrictionsNone | bun scripts/verification/check-kubernetes.ts -
+
+  rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml is the single source of the Rust version.
+      - name: Install the pinned Rust toolchain
+        shell: pwsh
+        run: |
+          $channel = (Select-String -Path rust-toolchain.toml -Pattern 'channel\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          rustup toolchain install $channel --profile minimal --component rustfmt --component clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo check --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  all-checks:
+    if: always()
+    needs: [changes, dco, bun, engine, ai, infra, rust]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job that ran succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null

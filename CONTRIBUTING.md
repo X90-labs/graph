@@ -31,9 +31,9 @@ well-argued proposals.
 3. Run the checks for the component you touched (see the table in the README under
    "Working on one component"), for example `bun run check:api` or
    `bun run check:desktop-windows`.
-4. Open a pull request against `main` and fill in the template. Say plainly what you
-   could not run, such as an Apple target on Linux. A Linux build does not prove a
-   Windows build.
+4. Sign off your commits (`git commit -s`, see below), open a pull request against
+   `main`, and fill in the template. Say plainly what you could not run, such as an
+   Apple target on Linux. A Linux build does not prove a Windows build.
 
 ## Changes that need an ADR
 
@@ -43,16 +43,29 @@ the public API contract in a breaking way. The ADR is part of the pull request.
 
 ## Review and merging
 
-The maintainers review pull requests on a best-effort basis; there is no guaranteed
-turnaround. A maintainer may ask for changes, may decline a change that is out of scope,
-and merges once the work is ready. Only maintainers merge to `main`.
+Pull requests are checked automatically, and only the areas they touch are built and
+tested. The `all-checks` result summarizes them. The maintainers review pull requests on
+a best-effort basis; there is no guaranteed turnaround. A maintainer may ask for changes,
+may decline a change that is out of scope, and merges once the work is ready. Only
+maintainers merge to `main`.
 
-## Licensing of contributions
+## Licensing of contributions and sign-off
 
-By submitting a contribution you confirm that you have the right to submit it and that
-it is licensed under the Apache License 2.0, as described in section 5 of that license.
-There is no separate contributor license agreement. Adding a `Signed-off-by:` line to
-your commits (`git commit -s`) is welcome but not required.
+Contributions are accepted under the Apache License 2.0, as described in section 5 of
+that license. There is no contributor license agreement. Instead, every commit in a
+pull request must carry a `Signed-off-by:` line, which certifies the
+[Developer Certificate of Origin](DCO): that you wrote the change or otherwise have the
+right to submit it under the project's license.
+
+```bash
+git commit -s -m "Describe the change"        # adds the line for you
+git rebase --signoff origin/main               # adds it to commits you already made
+```
+
+The `dco` check on each pull request verifies this. You keep the copyright in your
+contribution; the sign-off does not transfer it and does not allow the project to change
+the license later without the contributors' agreement (see
+[GOVERNANCE.md](GOVERNANCE.md)).
 
 ## Conduct
 
