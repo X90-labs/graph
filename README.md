@@ -28,7 +28,8 @@ never from shared UI code across languages.
 12. [Kubernetes readiness](#kubernetes-readiness)
 13. [Continuous integration](#continuous-integration)
 14. [Scope](#scope)
-15. [Further reading](#further-reading)
+15. [License, contributing, and governance](#license-contributing-and-governance)
+16. [Further reading](#further-reading)
 
 ## Division of responsibility
 
@@ -442,6 +443,26 @@ Not used: PostgreSQL, Neo4j, Kafka, RabbitMQ, Elasticsearch, and Qdrant. Redis,
 Chroma, and Neo4j exist only as opt-in Compose profiles that were added on
 request; no service uses them yet (see [ADR 0007](docs/adr/0007-optional-graph-stores.md)
 and [ADR 0009](docs/adr/0009-neo4j-replaces-falkordb.md)).
+
+## License, contributing, and governance
+
+GRAPH is open source under the [Apache License 2.0](LICENSE). You may use, modify, and
+redistribute it, including commercially, as long as you keep the license and copyright
+notices and state your changes. The license does not grant the use of the names
+"X90 Research Labs" or "GRAPH" as trademarks. This is a plain-language summary, not
+legal advice; the license text governs.
+
+Anyone can propose a change through a fork and a pull request. The maintainer reviews
+and merges; nobody else has write access today. The way to become a maintainer is
+described in [GOVERNANCE.md](GOVERNANCE.md).
+
+| Document | Purpose |
+| --- | --- |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change, and what a good pull request is |
+| [GOVERNANCE.md](GOVERNANCE.md) | Roles, decisions, and how to become a maintainer |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Expected behavior (Contributor Covenant 2.1) |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability privately |
+| [.github/CODEOWNERS](.github/CODEOWNERS) | Who is asked to review |
 
 ## Further reading
 

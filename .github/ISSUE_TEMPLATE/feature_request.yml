@@ -1,0 +1,30 @@
+name: Proposal
+description: Suggest a change or a new capability
+labels: [proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project is at the starter-foundation stage. Product features are added only when
+        their scope is agreed here first, so please describe the problem before the solution.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what stops you?
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations: {required: true}
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: adr
+    attributes:
+      label: Does it change a decision?
+      options:
+        - label: It changes a platform stack, a service boundary, a datastore, or the public API contract, so it needs an ADR.

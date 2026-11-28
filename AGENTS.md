@@ -47,6 +47,12 @@
 - Redis, Chroma, and Neo4j are opt-in Compose profiles. Do not use them from
   a service without an ADR.
 
+## Contributions
+
+- The project is Apache-2.0 and open to outside pull requests. Follow `CONTRIBUTING.md`,
+  and keep decisions that change a stack, a boundary, a datastore, or the API contract in
+  an ADR. Only maintainers merge to `main`; see `GOVERNANCE.md`.
+
 ## Verification
 
 - Verify with the affected component's commands in the root README.
