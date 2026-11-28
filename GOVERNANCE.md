@@ -52,6 +52,22 @@ no fixed timeline.
 A maintainer may step down at any time. Access held by someone who has been inactive for
 a long time may be removed to keep the repository safe, and can be restored on return.
 
+## Repository rules
+
+The `main` branch is protected:
+
+- Force pushes and deletion are blocked, and history stays linear.
+- Review conversations must be resolved before a pull request is merged.
+- A pull request needs the `all-checks` result to succeed (see
+  [CI](docs/development/ci.md)), and its commits must be signed off (`dco`).
+- Pull requests from first-time contributors wait for a maintainer to approve their
+  workflow run.
+
+While there is one maintainer, the repository owner is exempt from these rules so the
+project is not blocked on itself, and a pull request does not require an approving
+review. When a second maintainer joins, the rules are meant to tighten: pull requests
+required for everyone, one approving review, and review by a code owner.
+
 ## Why more than one maintainer matters
 
 A single maintainer is a single point of failure for reviews, releases, and access to the
