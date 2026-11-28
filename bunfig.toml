@@ -1,0 +1,2 @@
+# Compose owns the root .env. Native tasks read their own component settings.
+env = false

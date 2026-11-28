@@ -1,0 +1,81 @@
+# services/api: the only public backend. Image target: runtime.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  labels: {app.kubernetes.io/name: api, app.kubernetes.io/part-of: graph}
+data:
+  APP_ENV: production
+  API_HOST: 0.0.0.0
+  API_PORT: '8080'
+  # Internal services are reached by Service name, exactly as in Compose.
+  ENGINE_URL: http://engine:8081
+  AI_URL: http://ai:8000
+  # Reserved: the API opens no database connection yet.
+  DATABASE_ENABLED: 'false'
+  DATABASE_HOST: mysql
+  DATABASE_PORT: '3306'
+  DATABASE_NAME: graph_platform
+  DATABASE_USER: graph_api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {app.kubernetes.io/name: api, app.kubernetes.io/part-of: graph}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: api}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: api, app.kubernetes.io/part-of: graph}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: graph-api
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          envFrom:
+            - configMapRef: {name: api-config}
+          env:
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: api-db-password, optional: true}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 10
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 5
+          # Starter values. Measure before relying on them.
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels: {app.kubernetes.io/name: api, app.kubernetes.io/part-of: graph}
+spec:
+  selector: {app.kubernetes.io/name: api}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

@@ -1,0 +1,151 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Web: dev",
+      "type": "process",
+      "command": "bun",
+      "args": ["run", "--bun", "dev"],
+      "options": { "cwd": "${workspaceFolder}/apps/web" },
+      "problemMatcher": []
+    },
+    {
+      "label": "API: dev (NestJS on Bun)",
+      "type": "process",
+      "command": "bun",
+      "args": ["run", "dev"],
+      "options": { "cwd": "${workspaceFolder}/services/api" },
+      "problemMatcher": []
+    },
+    {
+      "label": "API: typecheck",
+      "type": "process",
+      "command": "bun",
+      "args": ["run", "typecheck"],
+      "options": { "cwd": "${workspaceFolder}/services/api" },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Engine: dev",
+      "type": "process",
+      "command": "go",
+      "args": ["run", "./cmd/engine"],
+      "options": { "cwd": "${workspaceFolder}/services/engine" },
+      "problemMatcher": []
+    },
+    {
+      "label": "AI: dev",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "--locked", "graph-ai"],
+      "options": {
+        "cwd": "${workspaceFolder}/services/ai",
+        "env": { "AI_RELOAD": "true" }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: build debug APK",
+      "type": "process",
+      "command": "./gradlew",
+      "args": ["assembleDebug"],
+      "options": { "cwd": "${workspaceFolder}/apps/mobile/android" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android: install debug APK",
+      "type": "process",
+      "command": "./gradlew",
+      "args": ["installDebug"],
+      "options": { "cwd": "${workspaceFolder}/apps/mobile/android" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop Linux: build",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "GraphDesktop.csproj"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-linux" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Desktop Linux: run",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "--project", "GraphDesktop.csproj"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-linux" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Desktop Windows: run",
+      "type": "process",
+      "command": "cargo",
+      "args": ["run", "-p", "graph-desktop-windows"],
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Desktop Windows: check",
+      "type": "process",
+      "command": "cargo",
+      "args": ["check", "--workspace", "--locked"],
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Desktop macOS: run",
+      "type": "process",
+      "command": "swift",
+      "args": ["run"],
+      "options": { "cwd": "${workspaceFolder}/apps/desktop-macos" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: Rust builder check",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "run", "--rm", "--build", "desktop-builder"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: start MySQL",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "mysql"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: start Redis",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "redis"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: start Chroma",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "chroma"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: start Nginx",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "nginx"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: validate Compose",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "--profile", "*", "config", "--quiet"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Infrastructure: status",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "ps", "-a"],
+      "problemMatcher": []
+    }
+  ]
+}

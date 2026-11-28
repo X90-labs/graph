@@ -1,0 +1,6 @@
+# Keep LF in the working tree on every OS so shell scripts and Dockerfiles
+# survive a Windows checkout. PowerShell scripts are the exception.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

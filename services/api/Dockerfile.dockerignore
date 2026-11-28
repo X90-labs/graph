@@ -1,0 +1,14 @@
+# Allow only what the API image needs from the repository root context.
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!apps/web/package.json
+!services/api
+!packages/contracts/package.json
+!packages/design-system/package.json
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example

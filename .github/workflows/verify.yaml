@@ -1,0 +1,191 @@
+name: Verify a Graph component
+
+# Manual workflow: pick one component and it runs on the runner its toolchain needs.
+#   ubuntu   web, api, engine, ai, contracts, infra, desktop-linux, android
+#   windows  desktop-windows  (the only place the Windows executable is built)
+#   macos    desktop-macos, ios (the only place Apple targets are built)
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to verify
+        type: choice
+        required: true
+        options:
+          - web
+          - api
+          - engine
+          - ai
+          - contracts
+          - infra
+          - desktop-linux
+          - desktop-windows
+          - desktop-macos
+          - android
+          - ios
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: contains(fromJSON('["web","api","engine","ai","contracts","infra"]'), inputs.component)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # web, api and contracts share one Bun workspace and one root lockfile.
+      - if: contains(fromJSON('["web","api","contracts"]'), inputs.component)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - if: contains(fromJSON('["web","api","contracts"]'), inputs.component)
+        run: bun install --frozen-lockfile
+
+      - if: inputs.component == 'web'
+        working-directory: apps/web
+        run: |
+          bun run --bun check
+          bun run --bun lint
+          bun run --bun build
+          bun run --bun test:unit --run --project server
+
+      - if: inputs.component == 'api'
+        working-directory: services/api
+        run: |
+          bun run typecheck
+          bun run lint
+          bun run test
+          bun run build
+
+      - if: inputs.component == 'contracts'
+        run: bun run check:contracts
+
+      - if: inputs.component == 'engine'
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: services/engine/go.sum
+      - if: inputs.component == 'engine'
+        working-directory: services/engine
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+          go build ./cmd/engine
+
+      - if: inputs.component == 'ai'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.11.16'
+      - if: inputs.component == 'ai'
+        working-directory: services/ai
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked pytest
+
+      - if: inputs.component == 'infra'
+        run: docker compose --profile '*' config --quiet
+
+  desktop-linux:
+    if: inputs.component == 'desktop-linux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev libadwaita-1-dev
+      # Compiles only. Opening the window needs a graphical session.
+      - run: dotnet build apps/desktop-linux/GraphDesktop.csproj
+
+  android:
+    if: inputs.component == 'android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - working-directory: apps/mobile/android
+        run: ./gradlew lintDebug testDebugUnitTest assembleDebug
+
+  desktop-windows:
+    if: inputs.component == 'desktop-windows'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml is the single source of the Rust version.
+      - name: Install the pinned Rust toolchain
+        shell: pwsh
+        run: |
+          $channel = (Select-String -Path rust-toolchain.toml -Pattern 'channel\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          rustup toolchain install $channel --profile minimal --component rustfmt --component clippy
+          rustup target add x86_64-pc-windows-msvc --toolchain $channel
+
+      - uses: Swatinem/rust-cache@v2
+
+      # GPUI Kit needs the MSVC toolchain, a Windows SDK, and CMake on PATH.
+      - name: Verify Windows build dependencies
+        shell: pwsh
+        run: |
+          rustc -vV
+          if ((rustc -vV | Select-String 'host: x86_64-pc-windows-msvc') -eq $null) { throw 'Rust host is not x86_64-pc-windows-msvc' }
+          cmake --version
+          cargo --version
+
+      - run: cargo fmt --all -- --check
+      - run: cargo check --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --release -p graph-desktop-windows --target x86_64-pc-windows-msvc --locked
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: graph-desktop-windows-x86_64
+          path: target/x86_64-pc-windows-msvc/release/graph-desktop-windows.exe
+          if-no-files-found: error
+
+  desktop-macos:
+    if: inputs.component == 'desktop-macos'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - working-directory: apps/desktop-macos
+        run: swift build
+
+  ios:
+    if: inputs.component == 'ios'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - working-directory: apps/mobile/ios
+        run: |
+          xcodegen generate
+          xcodebuild -project GraphMobileIOS.xcodeproj -scheme GraphMobileIOS \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

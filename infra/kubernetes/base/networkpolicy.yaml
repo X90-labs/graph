@@ -1,0 +1,34 @@
+# The engine and the AI service accept traffic only from the API.
+# These policies are enforced only when the cluster's network plugin supports
+# NetworkPolicy; otherwise they have no effect.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: engine-from-api
+  labels: {app.kubernetes.io/part-of: graph}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: engine}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: api}
+      ports:
+        - {port: 8081, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ai-from-api
+  labels: {app.kubernetes.io/part-of: graph}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: ai}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: api}
+      ports:
+        - {port: 8000, protocol: TCP}

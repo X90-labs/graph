@@ -1,0 +1,15 @@
+[package]
+name = "graph-desktop-windows"
+description = "Graph native Windows desktop application (Rust, GPUI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

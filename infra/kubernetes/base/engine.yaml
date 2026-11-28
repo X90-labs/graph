@@ -1,0 +1,78 @@
+# services/engine: internal Go service. Image target: runtime (scratch).
+# The scratch image has no shell, so the probes use httpGet.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: engine-config
+  labels: {app.kubernetes.io/name: engine, app.kubernetes.io/part-of: graph}
+data:
+  APP_ENV: production
+  ENGINE_HOST: 0.0.0.0
+  ENGINE_PORT: '8081'
+  GIN_MODE: release
+  DATABASE_ENABLED: 'false'
+  DATABASE_HOST: mysql
+  DATABASE_PORT: '3306'
+  DATABASE_NAME: graph_engine
+  DATABASE_USER: graph_engine
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engine
+  labels: {app.kubernetes.io/name: engine, app.kubernetes.io/part-of: graph}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: engine}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: engine, app.kubernetes.io/part-of: graph}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: engine
+          image: graph-engine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8081}
+          envFrom:
+            - configMapRef: {name: engine-config}
+          env:
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: engine-db-password, optional: true}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 10
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: engine
+  labels: {app.kubernetes.io/name: engine, app.kubernetes.io/part-of: graph}
+spec:
+  selector: {app.kubernetes.io/name: engine}
+  ports:
+    - {name: http, port: 8081, targetPort: http}

@@ -1,0 +1,7 @@
+# Pinned for reproducible builds. Update together with a GPUI Kit upgrade.
+# infra/docker/desktop-builder.Dockerfile reads this file, so it is the only place
+# the Rust version is written.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

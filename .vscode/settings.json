@@ -1,0 +1,11 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/services/ai/.venv/bin/python",
+  "typescript.tsdk": "apps/web/node_modules/typescript/lib",
+  "eslint.workingDirectories": ["./apps/web"],
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.gradle": true,
+    "**/.kotlin": true,
+    "**/.svelte-kit": true
+  }
+}

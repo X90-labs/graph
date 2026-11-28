@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Engine: debug with Delve",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "program": "${workspaceFolder}/services/engine/cmd/engine",
+      "cwd": "${workspaceFolder}/services/engine"
+    },
+    {
+      "name": "AI: debug with debugpy",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "graph_ai.main",
+      "python": "${workspaceFolder}/services/ai/.venv/bin/python",
+      "cwd": "${workspaceFolder}/services/ai",
+      "env": { "AI_RELOAD": "false" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Desktop Linux: debug .NET",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Desktop Linux: build",
+      "program": "${workspaceFolder}/apps/desktop-linux/bin/Debug/net10.0/GraphDesktop.dll",
+      "cwd": "${workspaceFolder}/apps/desktop-linux",
+      "console": "integratedTerminal"
+    }
+  ]
+}

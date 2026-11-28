@@ -1,0 +1,110 @@
+# In-cluster MySQL for development only. Production should use a managed database
+# or a hardened StatefulSet, and run the init SQL once with an admin account.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  labels: {app.kubernetes.io/name: mysql, app.kubernetes.io/part-of: graph}
+spec:
+  clusterIP: None
+  selector: {app.kubernetes.io/name: mysql}
+  ports:
+    - {name: mysql, port: 3306, targetPort: mysql}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  labels: {app.kubernetes.io/name: mysql, app.kubernetes.io/part-of: graph}
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: mysql}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: mysql, app.kubernetes.io/part-of: graph}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - {name: mysql, containerPort: 3306}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: mysql-root-password}
+            - name: API_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: api-db-password}
+            - name: ENGINE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: engine-db-password}
+            - name: AI_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: graph-db-credentials, key: ai-db-password}
+          startupProbe:
+            exec:
+              command: [sh, -c, 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -e "SELECT 1"']
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -e "SELECT 1"']
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: mysql}
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+            - {name: conf, mountPath: /etc/mysql/conf.d, readOnly: true}
+      volumes:
+        - name: init
+          configMap:
+            name: mysql-init
+            defaultMode: 0555
+        - name: conf
+          configMap:
+            name: mysql-conf
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+---
+# Only the three services may reach the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-from-services
+  labels: {app.kubernetes.io/part-of: graph}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: mysql}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [api, engine, ai]}
+      ports:
+        - {port: 3306, protocol: TCP}

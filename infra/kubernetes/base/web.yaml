@@ -1,0 +1,68 @@
+# apps/web: SvelteKit on Bun. Image target: runtime (adapter-bun output only).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  labels: {app.kubernetes.io/name: web, app.kubernetes.io/part-of: graph}
+data:
+  HOST: 0.0.0.0
+  PORT: '5173'
+  # adapter-bun needs the public URL. Must match the Ingress host.
+  ORIGIN: http://graph.localhost
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {app.kubernetes.io/name: web, app.kubernetes.io/part-of: graph}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: web}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: web, app.kubernetes.io/part-of: graph}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: graph-web
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 5173}
+          envFrom:
+            - configMapRef: {name: web-config}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 3
+            failureThreshold: 10
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels: {app.kubernetes.io/name: web, app.kubernetes.io/part-of: graph}
+spec:
+  selector: {app.kubernetes.io/name: web}
+  ports:
+    - {name: http, port: 5173, targetPort: http}

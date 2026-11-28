@@ -1,0 +1,8 @@
+{
+	"name": "@graph/design-system",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Platform-agnostic design tokens for Graph Research Labs.",
+	"files": ["tokens.json"],
+	"exports": { "./tokens.json": "./tokens.json" }
+}

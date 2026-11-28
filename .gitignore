@@ -1,0 +1,75 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*.pfx
+*.p12
+*.log
+*.sql.gz
+/dumps/
+
+# JavaScript
+node_modules/
+.svelte-kit/
+.output/
+/apps/web/build/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Go
+/services/engine/engine
+/services/engine/tmp/
+*.test
+*.pprof
+*.prof
+/services/engine/coverage.out
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+/services/ai/build/
+
+# Android
+.gradle/
+.kotlin/
+local.properties
+/apps/mobile/android/build/
+/apps/mobile/android/app/build/
+*.apk
+*.aab
+*.iml
+
+# .NET
+/apps/desktop-linux/bin/
+/apps/desktop-linux/obj/
+/apps/desktop-linux/TestResults/
+*.user
+*.suo
+
+# Rust
+/target/
+
+# NestJS / Bun
+/services/api/dist/
+
+# Swift and Xcode
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# Editors and OS
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+{
+	"name": "@graph/contracts",
+	"version": "0.1.0",
+	"private": true,
+	"description": "OpenAPI contracts: the single source of truth for the public Graph API.",
+	"files": ["openapi"]
+}

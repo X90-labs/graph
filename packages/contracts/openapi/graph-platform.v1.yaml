@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: Graph Platform API
+  version: 0.1.0
+  description: |
+    Public API of Graph Research Labs, served by `services/api`.
+    This file is the single source of truth. Server routes, generated SDKs and
+    documentation derive from it; do not redefine its schemas by hand elsewhere.
+    The Go engine and the Python AI service are internal and are not described here.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Native development
+  - url: http://127.0.0.1:8088
+    description: Through the Nginx gateway
+tags:
+  - name: Health
+    description: Liveness of the public API.
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Report that the public API is alive.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The API is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        default:
+          description: Unexpected failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Caller-supplied identifier for one request. Generated when absent.
+      schema:
+        type: string
+        maxLength: 128
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Identifier shared by every request that belongs to one user action.
+      schema:
+        type: string
+        maxLength: 128
+  schemas:
+    Health:
+      type: object
+      required: [service, status, timestamp]
+      properties:
+        service:
+          type: string
+          examples: [graph-api]
+        status:
+          type: string
+          enum: [ok]
+        timestamp:
+          type: string
+          format: date-time
+    Error:
+      description: Error format shared by every Graph service.
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable identifier.
+        message:
+          type: string
+          description: Human-readable summary.
+        requestId:
+          type: string
+        correlationId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true

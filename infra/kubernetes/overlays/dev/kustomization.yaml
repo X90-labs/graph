@@ -1,0 +1,38 @@
+# Local development cluster (kind, minikube, or Docker Desktop).
+# MySQL runs inside the cluster, and the images are built locally with the tag `dev`:
+#   kind load docker-image graph-api:dev graph-engine:dev graph-ai:dev graph-web:dev
+# Render with: kustomize build --load-restrictor LoadRestrictionsNone infra/kubernetes/overlays/dev
+# (the restrictor flag is needed because the MySQL files are shared with Compose).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: graph
+resources:
+  - ../../base
+  - mysql.yaml
+
+images:
+  - {name: graph-api, newTag: dev}
+  - {name: graph-engine, newTag: dev}
+  - {name: graph-ai, newTag: dev}
+  - {name: graph-web, newTag: dev}
+
+# The same SQL and server config Compose uses, so both environments stay identical.
+configMapGenerator:
+  - name: mysql-init
+    files:
+      - ../../../mysql/initdb.d/01-service-databases.sh
+  - name: mysql-conf
+    files:
+      - ../../../mysql/conf.d/graph.cnf
+generatorOptions:
+  disableNameSuffixHash: true
+
+# Development placeholders only, identical to .env.example. Never reuse them.
+# Other environments should supply graph-db-credentials from a secret store.
+secretGenerator:
+  - name: graph-db-credentials
+    literals:
+      - mysql-root-password=change_me_root_dev
+      - api-db-password=change_me_api_dev
+      - engine-db-password=change_me_engine_dev
+      - ai-db-password=change_me_ai_dev

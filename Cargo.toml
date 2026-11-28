@@ -1,0 +1,28 @@
+# Rust workspace for the Windows desktop application.
+# The Linux desktop (apps/desktop-linux) is a .NET project and stays outside it.
+[workspace]
+resolver = "3"
+members = ["apps/desktop-windows"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Minimum documented by GPUI Kit 0.11 (its Linux platform graph needs 1.92).
+# The exact toolchain is pinned in rust-toolchain.toml.
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+# One dependency provides GPUI, GPUI Base, GPUI Component and default assets.
+# Do not add `gpui` separately: Kit pins its own `gpui-pre` snapshot and a second
+# copy would produce incompatible types.
+gpui-kit = "0.11.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"

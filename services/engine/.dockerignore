@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+.idea
+.vscode
+/engine
+tmp/
+*.test
+*.pprof
+*.prof
+*.log
+*.pem
+*.key
+coverage.out
