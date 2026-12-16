@@ -1,0 +1,58 @@
+- generic [ref=e2]:
+  - link "Skip to content" [ref=e3] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e5]:
+    - generic [ref=e6]:
+      - link "OpenAI Foundation Fellowship home" [ref=e7] [cursor=pointer]:
+        - /url: /
+      - navigation "Main navigation" [ref=e10]:
+        - generic [ref=e11]:
+          - link "About" [ref=e12] [cursor=pointer]:
+            - /url: /
+          - link "Fellowship" [ref=e13] [cursor=pointer]:
+            - /url: /apply
+        - generic [ref=e14]:
+          - link "FAQ" [ref=e15] [cursor=pointer]:
+            - /url: /faq
+          - link "Log in" [ref=e16] [cursor=pointer]:
+            - /url: /login
+        - link "Apply now" [ref=e17] [cursor=pointer]:
+          - /url: /apply
+  - main [ref=e18]:
+    - generic [ref=e21]:
+      - heading "Log in to your application" [level=1] [ref=e22]
+      - paragraph [ref=e23]: Enter the email address you used to apply.
+      - generic [ref=e24]:
+        - generic [ref=e25]:
+          - generic [ref=e26]: Email address
+          - textbox "Email address" [ref=e27]:
+            - /placeholder: you@example.com
+        - status
+        - button "Continue" [ref=e28] [cursor=pointer]
+  - contentinfo [ref=e29]:
+    - generic [ref=e30]:
+      - link "OpenAI Foundation Fellowship home" [ref=e31] [cursor=pointer]:
+        - /url: /
+      - generic [ref=e34]:
+        - navigation "Footer navigation" [ref=e35]:
+          - generic [ref=e36]:
+            - link "About" [ref=e37] [cursor=pointer]:
+              - /url: /
+            - link "Fellowship" [ref=e38] [cursor=pointer]:
+              - /url: /apply
+            - link "FAQ" [ref=e39] [cursor=pointer]:
+              - /url: /faq
+            - link "Apply now" [ref=e40] [cursor=pointer]:
+              - /url: /apply
+            - link "Log in" [ref=e41] [cursor=pointer]:
+              - /url: /login
+          - generic [ref=e42]:
+            - link "Host a Fellow" [ref=e43] [cursor=pointer]:
+              - /url: /future-hosts
+            - link "Application help" [ref=e44] [cursor=pointer]:
+              - /url: mailto:fellowship@openaifoundation.org
+            - link "Terms and Conditions" [ref=e45] [cursor=pointer]:
+              - /url: /terms
+            - link "Privacy Notice" [ref=e46] [cursor=pointer]:
+              - /url: /privacy
+        - button "Motion on" [pressed] [ref=e47] [cursor=pointer]

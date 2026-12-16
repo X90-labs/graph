@@ -1,0 +1,162 @@
+- generic [ref=f3e2]:
+  - link "Skip to content" [ref=f3e3] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f3e5]:
+    - generic [ref=f3e6]:
+      - link "OpenAI Foundation Fellowship home" [ref=f3e7] [cursor=pointer]:
+        - /url: /
+      - navigation "Main navigation" [ref=f3e10]:
+        - generic [ref=f3e11]:
+          - link "About" [ref=f3e12] [cursor=pointer]:
+            - /url: /
+          - link "Fellowship" [ref=f3e13] [cursor=pointer]:
+            - /url: /apply
+        - generic [ref=f3e14]:
+          - link "FAQ" [ref=f3e15] [cursor=pointer]:
+            - /url: /faq
+          - link "Log in" [ref=f3e16] [cursor=pointer]:
+            - /url: /login
+  - main [ref=f3e17]:
+    - generic [ref=f3e18]:
+      - generic [ref=f3e19]:
+        - generic [ref=f3e20]:
+          - heading "Apply your AI skills for impact" [level=1] [ref=f3e21]: Apply your AI skillsfor impact
+          - paragraph [ref=f3e22]: The OpenAI Foundation Fellowship is a selective, two-year paid Fellowship connecting engineers with leading nonprofits using AI to serve communities around the world. You’ll join a nonprofit’s technical team as their full-time employee, applying your software engineering and applied AI skills to advance your host nonprofit’s impact.
+        - article [ref=f3e23]:
+          - region "What the Fellowship offers" [ref=f3e24]:
+            - heading "What the Fellowship offers" [level=2] [ref=f3e25]
+            - generic [ref=f3e26]:
+              - generic [ref=f3e27]:
+                - term [ref=f3e28]: Mission-driven work
+                - definition [ref=f3e29]: Build AI tools with a leading nonprofit’s technical team to reach more people, improve services, and solve problems with technical tools and skills.
+              - generic [ref=f3e30]:
+                - term [ref=f3e31]: A paid role for two years
+                - definition [ref=f3e32]: Fellows join their host nonprofit as their full-time employees for two years. Salary and benefits will be set by the host organization in accordance with their compensation norms.
+              - generic [ref=f3e33]:
+                - term [ref=f3e34]: OpenAI technical mentorship
+                - definition [ref=f3e35]: Be matched with a technical mentor from OpenAI for regular meetings and advice, and grow your skills through webinars and in-person convenings.
+              - generic [ref=f3e36]:
+                - term [ref=f3e37]: API credits
+                - definition [ref=f3e38]: Fellows and host organizations can work with any model created by any entity. To support experimentation, Fellows will be offered OpenAI API credits.
+              - generic [ref=f3e39]:
+                - term [ref=f3e40]: A global community of peers
+                - definition [ref=f3e41]: Connect with a global cohort of Fellows through in-person onboarding and convenings. Exchange ideas, share learnings, and build lasting relationships.
+          - region "What you could build" [ref=f3e42]:
+            - heading "What you could build" [level=2] [ref=f3e43]
+            - paragraph [ref=f3e44]: Below are examples of the impactful tools that you could work on as a Fellow. Specific projects will depend on each host’s needs and the Fellow’s skills.
+            - generic [ref=f3e45]:
+              - group [ref=f3e46]:
+                - generic "An agri-advisory tool for farmers Agriculture" [ref=f3e47] [cursor=pointer]:
+                  - generic [ref=f3e48]:
+                    - generic [ref=f3e49]: An agri-advisory tool for farmers
+                    - generic [ref=f3e50]: Agriculture
+              - group [ref=f3e52]:
+                - generic "A decision support tool for health workers Health" [ref=f3e53] [cursor=pointer]:
+                  - generic [ref=f3e54]:
+                    - generic [ref=f3e55]: A decision support tool for health workers
+                    - generic [ref=f3e56]: Health
+              - group [ref=f3e58]:
+                - generic "A faster workflow for social benefit applications Social services" [ref=f3e59] [cursor=pointer]:
+                  - generic [ref=f3e60]:
+                    - generic [ref=f3e61]: A faster workflow for social benefit applications
+                    - generic [ref=f3e62]: Social services
+          - region "Skills you’ll bring" [ref=f3e64]:
+            - heading "Skills you’ll bring" [level=2] [ref=f3e65]
+            - paragraph [ref=f3e66]: "We’re seeking strong software engineers with applied AI skills and at least two years of relevant technical experience. You should have:"
+            - list [ref=f3e67]:
+              - listitem [ref=f3e68]: Hands-on experience building with AI and software, and a willingness to learn.
+              - listitem [ref=f3e69]: The ability to explain technical ideas clearly.
+              - listitem [ref=f3e70]: Interest in the social sector, and flexibility to adapt to a new team.
+            - group [ref=f3e71]:
+              - generic "Explore core skills" [ref=f3e72] [cursor=pointer]
+            - group [ref=f3e74]:
+              - generic "Explore bonus skills" [ref=f3e75] [cursor=pointer]
+          - region "Where Fellows will be based" [ref=f3e77]:
+            - heading "Where Fellows will be based" [level=2] [ref=f3e78]
+            - paragraph [ref=f3e79]: We will make suggestions to host organizations matching Fellows based on their work authorization and fit with host organization needs. Host organizations do not sponsor Fellowship visas.
+            - generic [ref=f3e80]:
+              - paragraph [ref=f3e81]: Potential placements span Brazil, Egypt, Ghana, India, Indonesia, Jordan, Kenya, Malawi, Morocco, Mozambique, Nigeria, Philippines, Rwanda, Senegal, South Africa, Uganda, United Kingdom, United States, Uruguay, Zambia. Each host organization makes its own decision whether to hire candidates we introduce to them. Final locations and working arrangements depend on each host.
+              - button "View all hosts" [ref=f3e82] [cursor=pointer]
+          - region "How to apply" [ref=f3e83]:
+            - heading "How to apply" [level=2] [ref=f3e84]
+            - paragraph [ref=f3e85]: The process includes an application review, a technical assessment, and conversations with the Foundation team to help us match candidates for introductions to potential hosts. We'll ask you to tell us about your experience, a project you’ve built or improved using AI, and why you want to work within a nonprofit. Then the host organizations take over and interview candidates to make decisions about who they will hire.
+            - generic "Application dates" [ref=f3e86]:
+              - generic [ref=f3e87]:
+                - term [ref=f3e88]: Applications open
+                - definition [ref=f3e89]:
+                  - time [ref=f3e90]:
+                    - strong [ref=f3e91]: December 3, 2026
+                    - generic [ref=f3e92]: 2:00 a.m. Pacific Standard Time
+              - generic [ref=f3e93]:
+                - term [ref=f3e94]: Applications close
+                - definition [ref=f3e95]:
+                  - time [ref=f3e96]:
+                    - strong [ref=f3e97]: January 6, 2027
+                    - generic [ref=f3e98]: 11:59 p.m. Pacific Standard Time
+            - paragraph [ref=f3e99]:
+              - text: For more on placements, compensation, and application support, see the
+              - link "Frequently asked questions" [ref=f3e100] [cursor=pointer]:
+                - /url: /faq
+              - text: .
+            - paragraph [ref=f3e101]:
+              - text: Need any help with your application? Email
+              - link "fellowship@openaifoundation.org" [ref=f3e102] [cursor=pointer]:
+                - /url: mailto:fellowship@openaifoundation.org
+              - text: .
+      - generic [ref=f3e104]:
+        - heading "Start an application" [level=2] [ref=f3e105]
+        - generic [ref=f3e106]:
+          - generic [ref=f3e107]:
+            - generic: Enter email
+            - textbox "Enter email" [ref=f3e108]
+          - generic [ref=f3e110] [cursor=pointer]:
+            - checkbox "I agree to the Terms and Conditions and have read the Privacy Notice." [ref=f3e111]
+            - generic [ref=f3e112]:
+              - text: I agree to the
+              - link "Terms and Conditions" [ref=f3e113]:
+                - /url: /terms
+              - text: and have read the
+              - link "Privacy Notice" [ref=f3e114]:
+                - /url: /privacy
+              - text: .
+          - status
+          - button "Continue" [ref=f3e115] [cursor=pointer]
+        - paragraph [ref=f3e116]:
+          - text: Already started?
+          - link "Log in" [ref=f3e117] [cursor=pointer]:
+            - /url: /login
+    - generic [ref=f3e119]:
+      - 'img "Karya: An agricultural worker in a field looks at her phone." [ref=f3e121]'
+      - 'img "One Acre Fund: A woman orders her farm inputs from a mobile phone." [ref=f3e124]'
+      - 'img "Living Goods: A health worker examines a child held by a caregiver." [ref=f3e127]'
+      - 'img "CareMessage: Two people sit on a park bench and look at a phone together." [ref=f3e130]'
+      - 'img "Teach For America: A teacher sits at the front of a classroom as students raise their hands." [ref=f3e133]'
+      - 'img "ImpulsoGov: A smiling woman holds a phone outside a building." [ref=f3e136]'
+      - 'img "Khushi Baby: Two women smile while one looks at a mobile phone." [ref=f3e139]'
+  - contentinfo [ref=f3e141]:
+    - generic [ref=f3e142]:
+      - link "OpenAI Foundation Fellowship home" [ref=f3e143] [cursor=pointer]:
+        - /url: /
+      - generic [ref=f3e146]:
+        - navigation "Footer navigation" [ref=f3e147]:
+          - generic [ref=f3e148]:
+            - link "About" [ref=f3e149] [cursor=pointer]:
+              - /url: /
+            - link "Fellowship" [ref=f3e150] [cursor=pointer]:
+              - /url: /apply
+            - link "FAQ" [ref=f3e151] [cursor=pointer]:
+              - /url: /faq
+            - link "Apply now" [ref=f3e152] [cursor=pointer]:
+              - /url: /apply
+            - link "Log in" [ref=f3e153] [cursor=pointer]:
+              - /url: /login
+          - generic [ref=f3e154]:
+            - link "Host a Fellow" [ref=f3e155] [cursor=pointer]:
+              - /url: /future-hosts
+            - link "Application help" [ref=f3e156] [cursor=pointer]:
+              - /url: mailto:fellowship@openaifoundation.org
+            - link "Terms and Conditions" [ref=f3e157] [cursor=pointer]:
+              - /url: /terms
+            - link "Privacy Notice" [ref=f3e158] [cursor=pointer]:
+              - /url: /privacy
+        - button "Motion on" [pressed] [ref=f3e159] [cursor=pointer]

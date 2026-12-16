@@ -1,0 +1,955 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+adr/
+  0001-native-stack-per-platform.md
+  0002-three-backend-services.md
+  0003-openapi-contract-and-design-tokens.md
+  0004-one-mysql-three-databases.md
+  0005-desktop-windows-rust-gpui-linux-gtk.md
+  0006-compose-profiles-and-kubernetes-readiness.md
+  0007-optional-graph-stores.md
+  0008-kustomize-starter-and-jenkins.md
+  0009-neo4j-replaces-falkordb.md
+  README.md
+architecture/
+  overview.md
+deployment/
+  kubernetes.md
+development/
+  ci.md
+  desktop-windows.md
+  environment.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="adr/0001-native-stack-per-platform.md">
+# 0001. Each platform uses its own native stack
+
+Status: Accepted
+
+## Context
+
+Graph targets the web, Windows, Linux, macOS, Android, and iOS. Cross-platform
+shells (Electron, Tauri, React Native, Flutter, a WebView) share code but give up
+native rendering, input, fonts, and platform lifecycle.
+
+## Decision
+
+| Platform | Stack |
+| --- | --- |
+| Web | SvelteKit, TypeScript, Bun |
+| Windows | Rust, GPUI through GPUI Kit |
+| Linux | C#, .NET, GTK4 |
+| macOS, iOS | Swift, SwiftUI |
+| Android | Kotlin, Jetpack Compose |
+
+No cross-platform shell or WebView replaces any of them. Consistency between
+platforms comes from the API contract, design tokens, and generated SDKs
+(ADR 0003), not from shared UI code.
+
+## Consequences
+
+- Six UI codebases to keep consistent. The contract and tokens carry that cost.
+- Each platform builds only on a host that supports it (ADR 0006): Apple targets
+  need macOS, and the Windows executable needs Windows.
+- A platform's stack changes only through a new ADR.
+</file>
+
+<file path="adr/0002-three-backend-services.md">
+# 0002. Three backend services with a one-way dependency graph
+
+Status: Accepted
+
+## Context
+
+The product will need an authenticated business API, a computational core for
+graphs and workflows, and a layer for AI and scientific computing. Splitting
+every domain into a microservice would multiply operational cost before any
+domain exists.
+
+## Decision
+
+Exactly three services:
+
+| Service | Stack | Visibility | Role |
+| --- | --- | --- | --- |
+| `services/api` | NestJS on Bun with the Fastify adapter | Public | Business API; a modular monolith |
+| `services/engine` | Go with Gin | Internal | Graph and workflow computation |
+| `services/ai` | Python with FastAPI and uv | Internal | Research intelligence |
+
+The dependency graph is one-way: clients call `services/api`; `services/api` calls
+`services/engine` and `services/ai`; the engine and the AI service call nothing.
+New business domains become NestJS modules, not new services. Internal calls are
+plain REST with typed contracts.
+
+gRPC, asynchronous jobs, an event-driven design, and a message broker are
+possible later. None is built or installed.
+
+The Python service is named `ai` (the folder, the package `graph_ai`, the Compose
+service, and the `AI_*` variables).
+
+## Consequences
+
+- Bun is the NestJS **runtime**, not only the package manager. Bun does not
+  type-check, so `tsc --noEmit` runs as its own step. Bun 1.4.0 emits the
+  decorator metadata NestJS dependency injection needs; the starter tests it.
+- Go used to be `services/api`; its code moved to `services/engine`. The versioned
+  health route moved to the new API, because the engine is internal.
+- Letting the engine and the AI service call each other, or calling back into the
+  API, needs a new ADR.
+</file>
+
+<file path="adr/0003-openapi-contract-and-design-tokens.md">
+# 0003. OpenAPI and design tokens are the shared layer
+
+Status: Accepted
+
+## Context
+
+Six client languages and three backends would drift if each re-declared the API
+or its visual constants.
+
+## Decision
+
+- `packages/contracts/openapi/graph-platform.v1.yaml` (OpenAPI 3.1) is the single
+  source of truth for the public API. Only `services/api` is described there.
+- `packages/sdk` is the home of generated clients for TypeScript, Rust, C#,
+  Kotlin, Swift, Go, and Python. Generators are candidates, not yet chosen.
+- `packages/design-system/tokens.json` holds color, typography, spacing, radius,
+  theme mode, and locales in the W3C design-token format. Platforms map tokens to
+  native styling. UI components are not shared across languages.
+
+## Consequences
+
+- Change the contract first, then regenerate. Generated code is never edited.
+- `bun run check:contracts` checks structure and `$ref`s only. It is not a full
+  OpenAPI validator; add one in CI with the first SDK.
+- The starter implements `getHealth`. The `Error` schema, `X-Request-Id`, and
+  `X-Correlation-Id` are defined, but no middleware applies them yet.
+</file>
+
+<file path="adr/0004-one-mysql-three-databases.md">
+# 0004. One MySQL instance, three databases, three accounts
+
+Status: Accepted
+
+## Context
+
+Each service must own its data, but running three database servers during
+development is heavy.
+
+## Decision
+
+One MySQL 8.4 instance with `graph_platform` (api), `graph_engine` (engine), and
+`graph_ai` (ai). Each service has its own account with privileges on only its own
+database. `infra/mysql/initdb.d/01-service-databases.sh` creates them on first
+start. Each service owns its schema and migrations. There are no tables, no seed
+data, and no cross-service table access.
+
+## Consequences
+
+- The init script runs only on an empty data volume. A volume from an earlier
+  single-database setup must be removed to adopt this.
+- Splitting a database onto its own server later needs only a connection string
+  change, because ownership is already separate.
+- PostgreSQL, Neo4j, Redis, vector, and search stores are not part of the default
+  stack. Redis and Chroma exist only as opt-in Compose profiles.
+</file>
+
+<file path="adr/0005-desktop-windows-rust-gpui-linux-gtk.md">
+# 0005. Windows uses Rust and GPUI Kit; Linux stays on GTK4
+
+Status: Accepted
+
+## Context
+
+GPUI is cross-platform, so one Rust app could serve both Windows and Linux. The
+repository already had a working GTK4 application for Linux.
+
+## Decision
+
+- `apps/desktop-windows`: Rust with GPUI through the `gpui-kit` crate, pinned to
+  release 0.11.0. GPUI Kit bundles GPUI (as the `gpui-pre` family), the component
+  library, and assets, so `gpui` is never added separately. Rust is pinned in
+  `rust-toolchain.toml`. A Cargo workspace holds it, and `Cargo.lock` is committed.
+- `apps/desktop-linux`: stays C# on .NET with GTK4 and Libadwaita. It is not
+  replaced by Avalonia or GPUI.
+- The Windows executable is built on a Windows CI runner. A Linux Docker builder
+  checks formatting, types, lints, and unit tests only.
+
+## Consequences
+
+- Two desktop UIs in two languages for two operating systems.
+- A Linux build proves the platform-neutral Rust code compiles; it does not prove
+  the Windows build.
+- Opening the window needs a real Windows desktop and cannot run in headless CI.
+- Moving Linux to GPUI later would be a new ADR and would remove the GTK app.
+</file>
+
+<file path="adr/0006-compose-profiles-and-kubernetes-readiness.md">
+# 0006. Compose profiles, Bun workspaces, and Kubernetes-ready packaging
+
+Status: Accepted
+
+## Context
+
+Developers must be able to work on one component without starting the others.
+Development is full Docker, but production is expected to move to Kubernetes.
+
+## Decision
+
+- Every Compose service has its own profile. `full` is the explicit set of web,
+  api, engine, ai, mysql, and nginx. Redis, Chroma, and the Rust builder are
+  opt-in and never in `full`.
+- One Bun workspace covers `apps/web`, `services/api`, `packages/contracts`, and
+  `packages/design-system`, with one root `bun.lock`. Cargo, Go, uv, Gradle, NuGet,
+  and Swift Package Manager keep their own tools.
+- Containers follow Kubernetes-friendly rules: configuration only from
+  environment variables, one health route, stateless processes, graceful
+  `SIGTERM`, logs on stdout and stderr, a numeric non-root user, pinned images, a
+  production target per image, and service names and ports that a Kubernetes
+  `Service` can reuse.
+- Kubernetes manifests were not part of this decision. ADR 0008 later added
+  starter manifests.
+- `package.json` scripts are the one list of commands. `make` calls them and
+  checks the host before running platform-specific targets.
+
+## Consequences
+
+- The web and API Dockerfiles build from the repository root because they belong
+  to a workspace.
+- Moving to Kubernetes is packaging work, described in
+  `docs/deployment/kubernetes.md`. Manifest tooling, ingress, registry, and the
+  database location are decided then.
+- Moving the web app's lockfile into the workspace re-resolved a few development
+  dependencies (SvelteKit 3.4.0 to 3.4.1, Vite 8.3.8 to 8.4.0, ESLint 10.15 to 10.16).
+</file>
+
+<file path="adr/0007-optional-graph-stores.md">
+# 0007. FalkorDB is an optional, unused graph store
+
+Status: Accepted. The choice of FalkorDB was superseded by [ADR 0009](0009-neo4j-replaces-falkordb.md); the rule for optional stores still applies.
+
+## Context
+
+The engine is meant to own graph persistence, graph algorithms, and traversal. A
+graph database could serve that. The original foundation spec excluded graph
+databases, and the owner has now asked for FalkorDB in the Docker setup.
+
+## Decision
+
+FalkorDB 6.2.1 is available as the opt-in Compose profile `graphdb`, with
+password authentication, a named data volume, and a health check. It is not part
+of `full`, no service connects to it, and it has no Kubernetes manifests.
+
+Redis and Chroma follow the same rule: they exist as opt-in profiles (`cache`,
+`vector`), and a service may use any of the three only after a new ADR that
+records the use case and the data ownership.
+
+## Consequences
+
+- Nothing in the starter depends on it, so removing the profile changes no service.
+- FalkorDB's SSPLv1 license must be reviewed before a service depends on it
+  (see `infra/falkordb/README.md`).
+- Graph data owned by the engine must follow ADR 0004: the engine owns it and no
+  other service reads it directly. The MySQL `graph_engine` database and a
+  FalkorDB graph are separate stores, so the engine would own both.
+- The image is large (about 750 MB), which affects first-time setup on slow
+  networks.
+</file>
+
+<file path="adr/0008-kustomize-starter-and-jenkins.md">
+# 0008. Starter Kustomize manifests and a Jenkins pipeline
+
+Status: Accepted (amends ADR 0006, which shipped no manifests)
+
+## Context
+
+ADR 0006 made the images Kubernetes-ready but shipped no manifests. The owner then
+asked for Kubernetes configuration and Jenkins as a starter, while development
+stays on Docker Compose. No cluster and no Jenkins server were available, so
+nothing could be applied or run.
+
+## Decision
+
+- Kubernetes configuration is Kustomize under `infra/kubernetes`: a `base` for the
+  four applications and a `dev` overlay that adds in-cluster MySQL and development
+  secrets. Kustomize needs no extra tooling beyond `kubectl`. Names, ports, and
+  environment variables match `compose.yaml`.
+- Every application pod sets a numeric non-root user, a read-only root filesystem,
+  no privilege escalation, dropped capabilities, and the default seccomp profile.
+- The `Jenkinsfile` mirrors the GitHub workflow, selects agents by label, and adds
+  optional image build, push, and deploy stages. Deploy requires a manual approval
+  and credentials stored in Jenkins.
+- This repository does not start a Jenkins controller.
+- No Helm chart is written. Whether production uses Helm or Kustomize is decided
+  when a real environment exists.
+
+## Consequences
+
+- The manifests and the pipeline are checked statically only: the manifests were
+  rendered and cross-checked, and the pipeline's Groovy grammar was parsed. Neither
+  has run.
+- `compose.yaml` and the manifests describe the same system twice. A change to a
+  port, a variable, or a probe must be made in both, and the cross-check script
+  (`bun run check:kubernetes`) guards the manifests' internal consistency but not
+  their agreement with Compose.
+- The `dev` overlay reads MySQL files shared with Compose from outside its folder,
+  so rendering needs `--load-restrictor=LoadRestrictionsNone`.
+- Secrets in the overlay are development placeholders. Real environments must
+  supply their own.
+</file>
+
+<file path="adr/0009-neo4j-replaces-falkordb.md">
+# 0009. Neo4j replaces FalkorDB as the optional graph store
+
+Status: Accepted (supersedes the FalkorDB choice in ADR 0007)
+
+## Context
+
+ADR 0007 added FalkorDB as an opt-in graph database. The owner asked to use Neo4j
+instead. Nothing used FalkorDB, so nothing depended on the choice.
+
+## Decision
+
+Neo4j Community 5.26 (pinned to a patch release) replaces FalkorDB in the opt-in
+Compose profile `graphdb`. It has password authentication, a named data volume, a
+health check, and loopback-only ports for Bolt (7687) and the browser UI (7474).
+The FalkorDB service, volume, variables, image, and documentation were removed.
+
+ADR 0007's rule is unchanged: the profile is not part of `full`, no service connects
+to it, and a service may adopt it only after a new ADR that records the use case and
+the data ownership.
+
+## Consequences
+
+- Neo4j Community is licensed under GPLv3, and Enterprise features (clustering, some
+  security and backup features) are not available. Review the license before a
+  service depends on it or the server is redistributed.
+- Cypher is Neo4j's query language and the drivers use Bolt. FalkorDB's Redis-protocol
+  commands no longer apply. Nothing in the repository used them.
+- The initial password applies only when the data volume is first created; changing
+  `NEO4J_PASSWORD` later needs a Cypher `ALTER USER` or a new volume.
+- The engine, if it adopts Neo4j, owns that data under ADR 0004 and no other service
+  reads it directly.
+</file>
+
+<file path="adr/README.md">
+# Architecture decision records
+
+An ADR records one decision, why it was made, and what it costs. Add a new ADR
+instead of editing an accepted one; mark the old one superseded.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-native-stack-per-platform.md) | Each platform uses its own native stack | Accepted |
+| [0002](0002-three-backend-services.md) | Three backend services with a one-way dependency graph | Accepted |
+| [0003](0003-openapi-contract-and-design-tokens.md) | OpenAPI and design tokens are the shared layer | Accepted |
+| [0004](0004-one-mysql-three-databases.md) | One MySQL instance, three databases, three accounts | Accepted |
+| [0005](0005-desktop-windows-rust-gpui-linux-gtk.md) | Windows uses Rust and GPUI Kit; Linux stays on GTK4 | Accepted |
+| [0006](0006-compose-profiles-and-kubernetes-readiness.md) | Compose profiles, Bun workspaces, Kubernetes-ready packaging | Accepted |
+| [0007](0007-optional-graph-stores.md) | Optional stores (FalkorDB, Redis, Chroma) are opt-in and unused | Accepted; FalkorDB superseded by 0009 |
+| [0008](0008-kustomize-starter-and-jenkins.md) | Starter Kustomize manifests and a Jenkins pipeline | Accepted |
+| [0009](0009-neo4j-replaces-falkordb.md) | Neo4j replaces FalkorDB as the optional graph store | Accepted |
+
+Template: Status, Context, Decision, Consequences.
+</file>
+
+<file path="architecture/overview.md">
+# Architecture
+
+Graph is a polyglot monorepo. Each platform uses its native stack and each
+service uses the language that suits its job. The parts share a **contract**, not
+code: one OpenAPI document, one set of design tokens, and generated SDKs.
+
+## Components
+
+| Component | Stack | Authority |
+| --- | --- | --- |
+| `apps/web` | SvelteKit, TypeScript, Bun | Web presentation |
+| `apps/desktop-windows` | Rust, GPUI Kit | Windows presentation |
+| `apps/desktop-linux` | C#, .NET 10, GTK4 | Linux presentation |
+| `apps/desktop-macos` | Swift, SwiftUI | macOS presentation |
+| `apps/mobile/android` | Kotlin, Jetpack Compose | Android presentation |
+| `apps/mobile/ios` | Swift, SwiftUI | iOS presentation |
+| `services/api` | NestJS, Bun, Fastify | The public business API |
+| `services/engine` | Go, Gin | Computation: graphs, workflows, scheduling |
+| `services/ai` | Python, FastAPI, uv | Research intelligence and scientific computing |
+| `packages/contracts` | OpenAPI 3.1 | The public API contract |
+| `packages/design-system` | Design tokens (JSON) | Platform-neutral visual values |
+| MySQL 8.4 | One instance, three databases | Persistence, split by owner |
+| Nginx 1.30 | Reverse proxy | Optional development gateway |
+
+The clients are independent. Each opens a window or page titled "Graph Research
+Labs" and has **no runtime dependency** on any backend, Docker, or the network.
+
+## Service boundaries
+
+`services/api` is a **modular monolith**. When a domain arrives (authentication,
+organizations, projects, documents, and so on) it becomes a NestJS module inside
+this service. It does not become a new microservice. It is the only service that
+clients, and later the gateway, reach.
+
+`services/engine` is the computational core: graph persistence and algorithms,
+traversal, workflow compilation, DAG validation, dependency resolution,
+scheduling, workers, retries, cancellation, and execution state. It does not
+authenticate users, manage workspaces, or hold business rules.
+
+`services/ai` is the research intelligence layer: agents, literature retrieval,
+embeddings, retrieval-augmented generation, document extraction, NLP, statistics,
+machine learning, training, inference, and experiment evaluation. It is not a
+second platform API and not a workflow scheduler.
+
+Only the starter health routes exist today. The lists above are the boundaries
+future work must keep.
+
+## Communication
+
+```text
+clients ──REST──> services/api ──REST──> services/engine
+                       └─────REST──> services/ai
+```
+
+- Clients call only `services/api`.
+- `services/api` calls the engine and the AI service. They never call it back and
+  never call each other. If a use case needs them to cooperate, `services/api`
+  orchestrates it. Allowing a new edge needs an ADR.
+- Internal calls are plain HTTP REST with typed contracts.
+- Every service follows the same conventions: a `/health` route, one error format
+  (the `Error` schema in the contract), `X-Request-Id` and `X-Correlation-Id`
+  headers, request timeouts on every outbound call, and structured logs on stdout
+  or stderr. The contract defines the error format and the headers. The
+  middleware that applies them is not written yet.
+
+### Future options, deliberately not built
+
+| Option | When it becomes worth considering |
+| --- | --- |
+| gRPC between the API and the engine | A stable internal contract with high call volume or streaming |
+| Asynchronous jobs | Work that outlives a request, such as long workflow runs or model training |
+| Event-driven design | Several consumers reacting to one change |
+| A message broker | Required by jobs or events; choose it then, in an ADR |
+
+None of these is implemented, and no broker is installed.
+
+## Data ownership
+
+One MySQL instance holds three databases. Each service has its own account that
+can reach only its own database.
+
+| Database | Owner |
+| --- | --- |
+| `graph_platform` | `services/api` |
+| `graph_engine` | `services/engine` |
+| `graph_ai` | `services/ai` |
+
+Each service owns its schema, migrations, credentials, and data. A service that
+needs another service's data asks it through its API. Direct cross-service table
+reads and writes are not allowed. No schema or data exists yet.
+
+## Contract, SDKs, and tokens
+
+- `packages/contracts/openapi/graph-platform.v1.yaml` is the single source of
+  truth for the public API. The server implements it; clients and SDKs derive
+  from it.
+- `packages/sdk` is the planned home of generated clients (TypeScript, Rust, C#,
+  Kotlin, Swift, Go, Python). Only the plan exists.
+- `packages/design-system/tokens.json` holds platform-neutral color, typography,
+  spacing, radius, theme mode, and locale values. Each platform maps them to its
+  own native styling. UI components are never shared across languages.
+
+## Infrastructure
+
+The Compose topology gives each service a separate profile on one bridge
+network, so one component never forces another to start. `full` is the explicit
+shortcut for web, api, engine, ai, mysql, and nginx. Redis, Chroma, Neo4j, and the
+Rust builder are opt-in and never part of `full`.
+
+Desktop and mobile clients run natively. Docker supplies only the web and
+backend services, MySQL, the gateway, and an optional Linux Rust build
+environment. Starter Kustomize manifests in `infra/kubernetes` and a `Jenkinsfile`
+describe the move to a cluster; see the
+[Kubernetes migration guide](../deployment/kubernetes.md) and the
+[ADR index](../adr/README.md) for the decisions behind it.
+</file>
+
+<file path="deployment/kubernetes.md">
+# Moving from Docker Compose to Kubernetes
+
+Development is full Docker Compose. This guide describes how the same
+configuration moves to Kubernetes, and which properties of the repository make
+that a packaging task instead of a rewrite.
+
+**Status.** Starter Kustomize manifests exist in
+[`infra/kubernetes`](../../infra/kubernetes/README.md) and a Jenkins pipeline in
+[`Jenkinsfile`](../../Jenkinsfile). The manifests were rendered and cross-checked,
+and the images were run with the same restrictions the manifests set, but
+**nothing has been applied to a cluster**: no cluster was available. No Helm chart
+exists. The properties in the first section were checked locally; the checks are
+named.
+
+## What already supports the move
+
+| Property | How it holds today | Checked |
+| --- | --- | --- |
+| Twelve-factor configuration | Every setting is an environment variable. No config file is baked into an image. | Read from the code of each service |
+| One health route per service | `GET /health` on api, engine, and ai; `GET /` on web. Starter services have no dependencies, so one route serves liveness, readiness, and startup. | Called on each service |
+| Stateless services | api, engine, ai, and web hold no local state and mount no volumes. | Compose file |
+| Graceful stop on `SIGTERM` | engine and web exit 0; api and ai exit 143 after their shutdown hooks run (NestJS and uvicorn re-send the signal). All stop within 15 ms with no traffic. | `kill -TERM` on each native process |
+| Logs on stdout and stderr | The engine writes JSON to stderr, the API writes JSON to stdout, the AI service writes uvicorn text. Nothing writes log files. | Read from the code |
+| Numeric non-root user | `1000:1000` for api and web, `65532:65532` for engine and ai. Kubernetes can verify `runAsNonRoot` only for a numeric user. | `id bun` in the base image; Dockerfiles |
+| Production image targets | `api` and `engine`: target `runtime`. `web`: target `runtime` (only the adapter-bun output). `ai`: the single stage. | Each built and started |
+| Read-only root filesystem | web, api, engine, and ai start and answer `/health` with `--read-only`, `--cap-drop ALL`, and `no-new-privileges`, and need no writable `/tmp`. | `docker run` with those flags |
+| MySQL as non-root | MySQL runs as uid 999 with all capabilities dropped and executes the init script directly, as a mounted ConfigMap does. | `docker run --user 999:999` |
+| Service names equal Compose names | `api`, `engine`, `ai`, `web`, `mysql`. Kubernetes `Service` objects with the same names keep `ENGINE_URL=http://engine:8081` and `AI_URL=http://ai:8000` valid unchanged. | Compose file |
+| Fixed container ports | api 8080, engine 8081, ai 8000, web 5173. Host ports exist only in Compose. | Compose file |
+| Pinned images | `mysql:8.4`, `nginx:1.30-alpine`, `oven/bun:1.4.0`, and so on. | Compose file and Dockerfiles |
+
+## Compose to Kubernetes mapping
+
+| Compose | Kubernetes |
+| --- | --- |
+| Service `api`, `engine`, `ai`, `web` | A `Deployment` plus a `ClusterIP` `Service` with the same name and port |
+| Profiles (`web`, `api`, `engine`, `ai`, `database`, `gateway`, `full`) | Independent releases or Kustomize bases. `full` is the whole set. Nothing forces one component to deploy another. |
+| `healthcheck` | `livenessProbe`, `readinessProbe`, `startupProbe` (see below) |
+| `environment` (non-secret) | `ConfigMap` mounted with `envFrom` |
+| `*_DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `REDIS_PASSWORD` | `Secret`, never in a `ConfigMap` or an image |
+| Published `ports` and `HTTP_BIND` | Not applicable. Expose only through an `Ingress`. |
+| Service `nginx` | Replaced by an `Ingress`. Rules: `/api/` to `api:8080`, `/` to `web:5173`. The `nginx` service is not deployed. |
+| engine and ai are not routed by Nginx | Keep them `ClusterIP` with no `Ingress`, and add a `NetworkPolicy` that admits only `api` |
+| `mysql` and `mysql_data` | A `StatefulSet` with a `PersistentVolumeClaim`, or a managed MySQL. A managed database is usual for production. |
+| `infra/mysql/initdb.d` | A one-time `Job` that runs the same SQL, or the same script mounted into the StatefulSet at `/docker-entrypoint-initdb.d`. Against a managed database, run the SQL once with an admin account. |
+| Per-service migrations (none yet) | One `Job` per service, run before the rollout (Helm pre-upgrade hook or an `initContainer`), each using only its own account |
+| `redis`, `chroma` (optional) | `StatefulSet` or a managed service, only when a feature needs them |
+| `desktop-builder` | Not deployed. It is a CI and development tool. |
+| `depends_on` (not used) | Not needed. Readiness probes and client retries handle start order. |
+| `name: graph`, bridge network | A namespace. Service DNS replaces the bridge network. |
+
+## Probes
+
+All four application images answer HTTP on a fixed port. Values below match the
+Compose health checks and are a starting point to tune against real startup time.
+
+| Deployment | Path and port | `startupProbe` | `readinessProbe` | `livenessProbe` |
+| --- | --- | --- | --- | --- |
+| api | `/health` on 8080 | 3 s period, 10 failures | 10 s period | 10 s period, 5 failures |
+| engine | `/health` on 8081 | 3 s period, 10 failures | 10 s period | 10 s period, 5 failures |
+| ai | `/health` on 8000 | 3 s period, 20 failures | 10 s period | 10 s period, 5 failures |
+| web | `/` on 5173 | 3 s period, 10 failures | 10 s period | 10 s period, 5 failures |
+
+Today `/health` only proves the process is alive. When a service gains a
+dependency (MySQL, another service), add a separate readiness route that checks
+it, and keep liveness independent of dependencies so a database outage does not
+restart healthy pods.
+
+The engine image is `scratch` and has no shell or `curl`. Use an `httpGet` probe,
+which needs neither. The binary also has `graph-engine healthcheck` for an `exec`
+probe.
+
+## Images
+
+Compose builds from the repository. Kubernetes needs the same images in a registry.
+
+| Image | Build command | Listens on |
+| --- | --- | --- |
+| api | `docker build -f services/api/Dockerfile --target runtime .` | 8080 |
+| engine | `docker build --target runtime services/engine` | 8081 |
+| ai | `docker build services/ai` | 8000 |
+| web | `docker build -f apps/web/Dockerfile --target runtime .` | 5173 |
+
+The api and web builds use the **repository root** as the build context because
+they are Bun workspace members. Tag images with the commit SHA, not `latest`.
+Pick the registry and the tagging scheme when you set up the pipeline.
+
+Runtime settings for a pod are in the
+[configuration tables of the root README](../../README.md#configuration). Notable
+points: containers must listen on `0.0.0.0`; the web image needs `ORIGIN` set to
+its public URL; the three database names and accounts are reserved but disabled.
+
+## Pod security
+
+The manifests set `runAsNonRoot: true`, the numeric `runAsUser` above,
+`allowPrivilegeEscalation: false`, all capabilities dropped,
+`readOnlyRootFilesystem: true`, and the `RuntimeDefault` seccomp profile on the four
+application pods. Each image was tested with the equivalent Docker flags (see the
+table above). That tests the images, not a cluster: admission policies, a different
+container runtime, or volume ownership can still behave differently. MySQL (dev
+overlay only) is not read-only because it writes its data directory.
+
+## Shutdown and rollouts
+
+Every service stops within milliseconds when idle. With in-flight requests, the
+engine allows 10 seconds to drain. Use a `terminationGracePeriodSeconds` of at
+least 30 (the manifests use 30). A short pre-stop delay helps the endpoint leave
+the `Service` before `SIGTERM`. The engine image is `scratch`, so a `sleep` command
+is unavailable; use the `sleep` lifecycle action, which needs Kubernetes 1.30 or
+newer. The manifests do not set one.
+
+## Secrets and databases
+
+The passwords in `.env.example` are development placeholders. In a cluster, create
+one `Secret` per service holding that service's MySQL password, and mount it only
+into that service. Preserve the isolation of the Compose setup: three databases,
+three accounts, each account limited to its own database, and no service reading
+another's tables.
+
+## Migration checklist
+
+1. Review the starter Kustomize manifests, then choose an ingress controller, a
+   registry, and where MySQL runs, and decide whether Kustomize stays or Helm
+   replaces it. Record the choices in an ADR.
+2. Build the four images in CI and push them with immutable tags.
+3. Create the namespace, `ConfigMap`s, and `Secret`s.
+4. Provision MySQL and run the init SQL once.
+5. Deploy `engine` and `ai`, then `api`, then `web`, each with its probes.
+6. Add the `Ingress` and the `NetworkPolicy` objects.
+7. Run `bash scripts/verification/smoke-test.sh` against the ingress address, and
+   repeat the `SIGTERM` and probe checks from the table above in the cluster.
+8. Only then remove or stop using the Compose-specific parts (`HTTP_BIND`, host
+   port variables, the Nginx gateway) for that environment. Keep Compose for
+   local development.
+
+## Deliberately not decided yet
+
+Helm versus Kustomize for production, the ingress controller and class, the
+registry, managed versus in-cluster MySQL, the secret store, autoscaling, the
+observability stack, resource sizes, and whether the optional Redis, Chroma, or
+Neo4j services are ever deployed. Only the `dev` overlay exists. These need a real target environment and are
+left to an ADR when the migration starts.
+</file>
+
+<file path="development/ci.md">
+# Continuous integration
+
+`.github/workflows/verify.yaml` is a manual workflow (`workflow_dispatch`). Pick a
+component and only that component's job runs, on the runner its toolchain needs.
+Nothing runs on push or pull request yet, and no job needs a GPU.
+
+| Component | Runner | Steps |
+| --- | --- | --- |
+| web | Ubuntu 24.04 | `bun install --frozen-lockfile`, svelte-check, lint, build, server unit tests |
+| api | Ubuntu 24.04 | install, `tsc --noEmit`, Prettier, `bun test`, `bun build` |
+| contracts | Ubuntu 24.04 | `bun run check:contracts` |
+| engine | Ubuntu 24.04 | `gofmt`, `go vet`, `go test`, `go build` |
+| ai | Ubuntu 24.04 | `uv sync --locked`, Ruff check and format check, pytest |
+| infra | Ubuntu 24.04 | `docker compose --profile '*' config --quiet` |
+| desktop-linux | Ubuntu 24.04 | install GTK4 and Libadwaita headers, `dotnet build` |
+| android | Ubuntu 24.04 | Gradle `lintDebug`, `testDebugUnitTest`, `assembleDebug` |
+| **desktop-windows** | **Windows** | pinned Rust, build dependency check, `fmt`, `check`, `clippy`, `test`, release build, upload `graph-desktop-windows.exe` |
+| desktop-macos | macOS | `swift build` |
+| ios | macOS | XcodeGen, then `xcodebuild` for the simulator without code signing |
+
+Rules:
+
+- Windows targets build on Windows, Apple targets on macOS, Linux on Linux. Never
+  claim a target built from a different host.
+- Compiling is not running. `cargo check`, `dotnet build`, and `swift build` do
+  not open a window. Opening the application is a manual check on a real desktop.
+- The Rust version comes from `rust-toolchain.toml` and the Bun version is pinned
+  to 1.4.0, so CI and local builds match.
+- Add path filters and push triggers only when the repository has a remote and a
+  team that needs them.
+
+## Pull request checks
+
+`.github/workflows/pull-request.yaml` runs on every pull request to `main`, and by hand on a
+branch (which checks everything). A first job works out which areas the change touches, so a
+documentation change does not start a Windows build.
+
+| Job | Runs when the change touches | Checks |
+| --- | --- | --- |
+| `dco` | any pull request | every commit has a `Signed-off-by:` line ([DCO](../../DCO)) |
+| `bun` | `apps/web`, `services/api`, `packages`, or the Bun workspace files | contracts, then API (type check, lint, tests, build) and web (check, lint, build, unit tests) |
+| `engine` | `services/engine` | `gofmt`, `go vet`, tests, build |
+| `ai` | `services/ai` | `uv sync --locked`, Ruff, tests |
+| `infra` | `compose.yaml`, `infra/`, `.env.example` | Compose configuration, Kubernetes manifests render and agree with each other |
+| `rust` (Windows runner) | `apps/desktop-windows`, `Cargo.*`, `rust-toolchain.toml` | `fmt`, `check`, `clippy -D warnings`, tests |
+| `all-checks` | always | passes only if every job that ran succeeded; the one result to read or require |
+
+Pull requests from forks run with a read-only token and no secrets, and a first-time
+contributor's run waits for a maintainer's approval. The release build of the Windows
+executable is not part of the pull request run; use `verify.yaml` with `desktop-windows`.
+
+## Jenkins
+
+The repository's `Jenkinsfile` runs the same components on Jenkins agents, chosen by
+label, and adds two optional stages: building and pushing the four production images,
+and deploying them to Kubernetes after a manual approval. Agent labels, credentials,
+and plugins are in [`infra/jenkins/README.md`](../../infra/jenkins/README.md). The
+pipeline has not been run on a Jenkins server; only its Groovy grammar was checked.
+</file>
+
+<file path="development/desktop-windows.md">
+# Windows desktop (Rust and GPUI Kit)
+
+`apps/desktop-windows` is a native Windows application. It opens one window
+titled "Graph Research Labs" with GPUI's GPU rendering. It needs no Docker,
+database, network, or backend to start. The Linux desktop is a separate
+application (`apps/desktop-linux`, GTK4); see
+[ADR 0005](../adr/0005-desktop-windows-rust-gpui-linux-gtk.md).
+
+## Dependency choice
+
+| Item | Value | Why |
+| --- | --- | --- |
+| Crate | `gpui-kit` 0.11.0 | One dependency provides GPUI, GPUI Base, the component library, and default assets. |
+| GPUI source | `gpui-pre` 0.3.14 (pulled in by `gpui-kit`) | A crates.io snapshot of Zed's GPUI. Adding `gpui` separately would create two copies and incompatible types. |
+| Rust | 1.100.1, pinned in `rust-toolchain.toml` | GPUI Kit documents 1.92 as the minimum. Stable only, with `rustfmt` and `clippy`. |
+| Edition | 2024 | Required by the GPUI Kit crates. |
+| Features | defaults (`component`, `assets`, `x11`) | No WebView, speech, or tree-sitter. |
+| Lockfile | `Cargo.lock`, committed | Reproducible: 819 packages, one version of each GPUI crate. |
+
+GPUI Kit's own README still shows `gpui-kit = "0.7"`. Its code and the 0.11 docs
+are authoritative, and the starter was written against them.
+
+## Setup on Windows
+
+1. Install Visual Studio 2022 Build Tools with **Desktop development with C++**,
+   which includes MSVC and a Windows SDK.
+2. Install CMake and make sure `cmake --version` works in the terminal you build from.
+3. Install Rust with rustup, using the **MSVC** toolchain (not GNU).
+4. From the repository root, run `rustup toolchain install` to get the pinned
+   version, then check everything:
+
+```powershell
+powershell -File scripts\setup\check-environment.ps1 -Component desktop-windows
+```
+
+## Run and build
+
+```powershell
+cargo run -p graph-desktop-windows                         # debug build and window
+cargo build --release -p graph-desktop-windows --target x86_64-pc-windows-msvc --locked
+# output: target\x86_64-pc-windows-msvc\release\graph-desktop-windows.exe
+```
+
+`bun run dev:desktop-windows`, `build:desktop-windows`, `release:desktop-windows`,
+and `make windows` call the same commands. The release build uses the Windows GUI
+subsystem, so no console window opens. Debug builds keep the console for logs;
+set `RUST_LOG` to change the log level. `API_BASE_URL` (default
+`http://127.0.0.1:8080`) is read at startup and only logged.
+
+ARM64 is not configured. Build it only after confirming the GPUI release supports it.
+
+## What each check proves
+
+| Check | Where | Proves | Does not prove |
+| --- | --- | --- | --- |
+| `cargo fmt --check`, `clippy`, `cargo test` | Any host with Rust, or the Docker builder | The Rust code is formatted, lint-clean, and its unit tests pass. | That it links or runs on Windows |
+| `cargo check` | Any host | The code type-checks against GPUI on **that host's** platform backend | That the Windows backend, shaders, or linker work |
+| `cargo build --release --target x86_64-pc-windows-msvc` | Windows only | A Windows executable exists | That a window opens |
+| Running the executable on a desktop with a GPU | A real Windows desktop | The native window opens and renders | Behavior on other GPUs or Windows versions |
+
+Linux and the Docker builder cannot cross-compile this application to Windows:
+GPUI's Windows build needs the Windows SDK. The `windows-latest` job in
+`.github/workflows/verify.yaml` is the build authority, and it uploads
+`graph-desktop-windows.exe` as an artifact. CI has no GPU, so no job opens the window.
+
+## The Linux Docker builder
+
+`docker compose run --rm --build desktop-builder` (also `bun run docker:desktop-builder`)
+runs `cargo fmt --check`, `check`, `clippy -D warnings`, and `test` inside an
+Ubuntu 24.04 container. It uses named volumes `cargo_registry`, `cargo_git`, and
+`cargo_target` and mounts the source read-only, so it never touches your host
+`target/` directory. It starts no display, GPU, backend, or database. The image is
+documented in [`infra/docker/README.md`](../../infra/docker/README.md).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `error: linker 'link.exe' not found` | The C++ build tools are missing. Install Visual Studio Build Tools with the C++ workload, then open a new terminal. |
+| `cannot open input file 'kernel32.lib'` or another `.lib` | No Windows SDK. Install the Windows 10 or 11 SDK from the Visual Studio installer. |
+| `failed to run custom build command` mentioning CMake | CMake is not on `PATH` in the terminal running Cargo. Install it and reopen the terminal. |
+| `the toolchain ... is not installed` or the wrong `rustc` version | rustup does not install the pinned toolchain automatically. Run `rustup toolchain install` in the repository. |
+| Host is `x86_64-pc-windows-gnu` | Wrong toolchain. Install the MSVC one: `rustup default stable-x86_64-pc-windows-msvc`. |
+| `package ... requires rustc 1.92` | Rust is older than the pin. Run `rustup toolchain install`. |
+| Two versions of `gpui` in `cargo tree -d` | Someone added `gpui` beside `gpui-kit`. Remove it and use only `gpui-kit`. |
+| `error: the lock file needs to be updated` with `--locked` | A dependency changed without updating `Cargo.lock`. Run `cargo update -p <crate>` or `cargo generate-lockfile`, then commit the lockfile. |
+| The window opens but shows no text | Fonts are not found. Check that system fonts exist; GPUI Kit enables native font rendering on Windows. |
+| Black or empty window, or a GPU initialization error | An unsupported or outdated GPU driver, or running in a virtual machine without GPU support. Update the driver or try on hardware. |
+| Compilation is very slow | The first build compiles about 800 crates. Later builds are incremental. Keep `target\` on a local SSD and exclude it from antivirus scanning. |
+| Linux Docker builder: `permission denied` | Your user needs access to Docker (`docker` group), and the host user id should be 1000 to match the container user. |
+| Linux Docker builder: port conflict | The builder publishes no ports. A conflict comes from another service you started. |
+</file>
+
+<file path="development/environment.md">
+# Development environment
+
+Graph targets Ubuntu 24.04 with a GNOME Wayland session for Linux desktop UI work.
+Windows, macOS, and iOS work happens on those operating systems; see the
+[Windows desktop guide](desktop-windows.md) and the platform notes below.
+Use the native CLI for each component. Check one toolchain at a time from
+the root with `bash scripts/setup/check-environment.sh COMPONENT`.
+
+## Toolchains
+
+Install a tool only when it is missing on your machine.
+
+| Component | Tool and setup |
+| --- | --- |
+| Common | `sudo apt install git curl` |
+| Web | Bun 1.4.0 or compatible. Use `curl -fsSL https://bun.sh/install \| bash -s -- bun-v1.4.0`. [Bun installation](https://bun.com/docs/installation) |
+| API | The same Bun as the web app. The API runs on the Bun runtime. |
+| Engine | Go 1.25 or newer. Install the appropriate Linux distribution from Go and put its `bin` directory on `PATH`. [Go installation](https://go.dev/doc/install) |
+| AI | Ubuntu Python 3.12 with `sudo apt install python3.12`, or use `uv python install 3.12` if unavailable. Install uv with `curl -LsSf https://astral.sh/uv/install.sh \| sh`. [uv installation](https://docs.astral.sh/uv/getting-started/installation/) |
+| Android (`apps/mobile/android`) | `sudo apt install openjdk-21-jdk openjdk-17-jdk`. Use the [official Android CLI installer](https://developer.android.com/cli) and its SDK commands when Android tooling is missing. |
+| Desktop Linux (`apps/desktop-linux`) | `sudo apt install dotnet-sdk-10.0 pkg-config libgtk-4-dev libadwaita-1-dev`. [Install .NET on Ubuntu](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-install) |
+| Desktop Windows | Windows only for the executable. See the [Windows desktop guide](desktop-windows.md). On Linux, Rust through [rustup](https://rustup.rs) is enough to edit, format, lint, and unit-test; or use the Docker builder. |
+| Desktop macOS, iOS | macOS 14 or later with Xcode (Swift 6). iOS also needs `brew install xcodegen`. Not buildable on Linux. |
+| Containers | Follow Docker's Ubuntu instructions for Engine and the Compose plugin. Verify daemon access with `docker version`. [Docker for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) |
+| Editor | VS Code is optional and can be installed via the Ubuntu Debian package. [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux) |
+
+Run `bun install --frozen-lockfile` once at the repository root to install the
+web app, the API, and the TypeScript packages. The API runs on Bun with
+`bun run dev:api`; type checking is the separate `bun run typecheck`.
+
+Use `go mod download` inside `services/engine` to prefetch modules. The engine
+runs directly with `go run ./cmd/engine`. Go's automatic toolchain selection
+can use the version declared in `go.mod` when the launcher supports it.
+For optional hot reload, install
+Air with `go install github.com/air-verse/air@latest` and put Go's binary
+directory on `PATH`. Run `air` from `services/engine`.
+
+Run `uv sync --locked` inside `services/ai` to make the component
+`.venv`. Use `uv run --locked` for testing and linting. The launcher
+`graph-ai` follows Pydantic Settings precedence, with shell environment
+overrides taking precedence over `services/ai/.env`. The following
+command starts Uvicorn with explicit loopback and reload options.
+
+```bash
+uv run --locked uvicorn graph_ai.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir src
+```
+
+## Environment ownership
+
+Compose reads the root `.env` for infrastructure interpolation. Its
+`environment` blocks specify which variables each container receives.
+The root Bun configuration prevents Bun from exporting those root dotenv
+variables into unrelated native commands.
+
+Copy a component's `.env.example` to its local `.env` only when you need
+overrides. Vite reads `apps/web/.env`, and SvelteKit declares the optional
+`PUBLIC_API_BASE_URL` in `src/env.ts` for future browser use. Environment
+variables in the browser are public. Go reads process environment values.
+Place native API overrides in your shell or explicitly source a trusted
+dotenv file using `set -a; source ./.env; set +a`. The documented database,
+CORS, and service URLs are reserved for future integration.
+
+## Android
+
+Use OpenJDK 21 for the Gradle launcher and keep a JDK 17 available for the
+project's JVM toolchain. Point `ANDROID_HOME` to the installed SDK. Use the
+installed Android CLI to inspect the toolchain and manage SDKs if needed.
+The project uses Android API 36 with AGP 9.0.1 and Gradle 9.1.0.
+Build-tools versions are resolved by the Android Gradle plugin.
+To use `sdkmanager` directly, put the installed Android Command-Line Tools
+`bin` directory on `PATH`. [Android SDK command-line tools](https://developer.android.com/tools)
+
+```bash
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+android info
+adb devices
+emulator -accel-check
+```
+
+On a fresh SDK installation, fetch the platform and build tools only if
+they are missing.
+
+```bash
+sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+```
+
+If Gradle cannot locate the SDK through `ANDROID_HOME`, add
+`sdk.dir=/actual/path/to/Android/Sdk` to the ignored
+`apps/mobile/android/local.properties`. If that file already exists, check the SDK
+location before editing it. Use `./gradlew assembleDebug` for a device-free
+build, and `./gradlew connectedDebugAndroidTest` when a device or emulator is
+running. The `testDebugUnitTest` task is available for future JVM tests. The
+starter test is a Compose instrumentation test.
+
+The emulator can reach an API on the host at `http://10.0.2.2:8080`. For a
+physical device on the same LAN, set the native `API_HOST` or Compose
+`HTTP_BIND` to the host's reachable LAN IP and use that IP in the device URL.
+`adb reverse tcp:8080 tcp:8080` is an alternative over USB. MySQL, Redis, and
+Chroma stay bound to loopback. Add debug-only cleartext configuration if a
+future Android client needs to make HTTP calls.
+
+## Linux desktop, Apple targets, and VS Code
+
+`pkg-config --modversion gtk4 libadwaita-1` reports native headers and
+library versions. The starter uses GTK4 and Libadwaita APIs available on
+Ubuntu 24.04. Run `dotnet run` under GNOME with the local Wayland or X11
+session variables available.
+
+macOS desktop: in `apps/desktop-macos`, `swift build` and `swift run`. iOS: in
+`apps/mobile/ios`, `xcodegen generate` creates the Xcode project, which is generated
+output and is not committed; build from Xcode or with `xcodebuild`. Neither builds
+on Linux. `bash scripts/setup/check-environment.sh desktop-macos` reports them as
+not applicable (BLOCKED) on a Linux host instead of failing.
+
+Open the repository folder with `code .`. Use **Tasks: Run Task** to pick
+one component. The built-in TypeScript support uses the dependency installed
+under `apps/web`. The workspace recommends extensions for the other
+toolchains. For API debugging, install Delve via **Go: Install/Update Tools**
+or `go install github.com/go-delve/delve/cmd/dlv@latest`. The Python
+debugger uses the uv environment. The C# launch uses the binary from the
+Desktop build task. For Android, use the Gradle and ADB tasks from VS Code.
+Compose previews and on-device debugging facilities depend on the Kotlin
+tooling available to the developer.
+
+## Ports and Docker
+
+Use `ss -ltn` to see current listeners. Bind native servers to loopback and
+change ports in the component environment if a listener already exists.
+Compose host-port overrides belong in the root `.env`; containers keep their
+fixed internal ports for service discovery. Validate all profiles with
+`docker compose --profile '*' config --quiet`. See the
+[root port table](../../README.md#optional-docker-services) and the
+[Nginx guide](../../infra/nginx/README.md) for gateway routes.
+</file>
+
+</files>
